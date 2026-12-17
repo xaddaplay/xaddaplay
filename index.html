@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Xaddaplay OTT</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body { background-color: #090c10; color: #ffffff; padding-bottom: 35px; }
+
+    /* Sticky Top Header */
+    .header {
+      background: rgba(15, 20, 29, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e2636;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
+    .brand span { color: #ff6b00; }
+    .tg-top-btn {
+      background: #24A1DE;
+      color: #fff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 20px;
+    }
+
+    /* Video Player Section */
+    .player-section { background: #000; position: sticky; top: 49px; z-index: 90; border-bottom: 1px solid #1e2636; }
+    .player-wrapper {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      background: #000;
+    }
+    .player-wrapper iframe {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      border: none;
+    }
+    .now-playing-bar {
+      background: #121722;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .np-title { font-size: 14px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .np-badge { background: #ff6b00; color: #fff; font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700; flex-shrink: 0; }
+
+    /* Main Container */
+    .container { padding: 14px; }
+
+    /* Notice Banner */
+    .notice-box {
+      background: #141b29;
+      border-left: 3px solid #ff6b00;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+    .notice-box strong { color: #ff8c38; }
+
+    /* Search & Category Filter */
+    .search-box {
+      width: 100%;
+      background: #151c28;
+      border: 1px solid #283347;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .search-box:focus { border-color: #ff6b00; }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .filter-btn {
+      background: #161e2e;
+      color: #cbd5e1;
+      border: 1px solid #263147;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-btn.active { background: #ff6b00; color: #fff; border-color: #ff6b00; }
+
+    /* Video Grid Cards */
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .card {
+      background: #131924;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #1f293b;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .card:active { transform: scale(0.97); }
+    .card.playing { border-color: #ff6b00; box-shadow: 0 0 10px rgba(255, 107, 0, 0.25); }
+    
+    .thumb-box {
+      position: relative;
+      width: 100%;
+      padding-top: 58%;
+      background: #1e2636;
+    }
+    .thumb-box img {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .play-icon {
+      width: 34px; height: 34px;
+      background: rgba(255, 107, 0, 0.9);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #fff;
+      padding-left: 2px;
+    }
+    .tag {
+      position: absolute;
+      top: 6px; left: 6px;
+      background: rgba(0,0,0,0.75);
+      color: #ff8c38;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .card-info { padding: 9px; }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+    .status-msg { grid-column: 1 / -1; text-align: center; color: #94a3b8; padding: 25px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">XADDA<span>PLAY</span></div>
+    <a href="https://t.me/YOUR_CHANNEL_USERNAME" class="tg-top-btn">xaddaplay</a>
+  </div>
+
+  <!-- Sticky Video Player -->
+  <div class="player-section">
+    <div class="player-wrapper">
+      <iframe id="mainPlayer" src="" allowfullscreen allow="autoplay; fullscreen"></iframe>
+    </div>
+    <div class="now-playing-bar">
+      <div class="np-title" id="nowPlayingTitle">ভিডিও লোড হচ্ছে...</div>
+      <div class="np-badge">NOW PLAYING</div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="container">
+    <!-- Audience Notice -->
+    <div class="notice-box">
+      <strong>বিশেষ নির্দেশনা:</strong> প্লে বাটনে ক্লিক করলে বিজ্ঞাপন এলে ব্যাক বাটন চেপে ফিরে আসুন। অ্যাড-ফ্রি দেখতে লিংক কপি করে <strong>Brave Browser</strong> ব্যবহার করুন।
+    </div>
+
+    <!-- Search Input -->
+    <input type="text" id="searchInput" class="search-box" placeholder="🔍 সিরিজ বা ভিডিও খুঁজুন..." onkeyup="filterVideos()">
+
+    <!-- Category Buttons -->
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="setCategory('all', this)">All Videos</button>
+      <button class="filter-btn" onclick="setCategory('series', this)">Web Series</button>
+      <button class="filter-btn" onclick="setCategory('short', this)">Short Film</button>
+    </div>
+
+    <!-- Video Cards Grid -->
+    <div class="video-grid" id="videoGrid">
+      <div class="status-msg">ভিডিও তালিকা লোড হচ্ছে...</div>
+    </div>
+  </div>
+
+  <script>
+    // ========================================================
+    // নিচের "" এর ভেতরে আপনার Google Sheets-এর Published CSV লিংক বসান
+    // ========================================================
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQWZsemQxHPHQ_d7A0Ycu8ApHsJ-LMhEGTntmyhbzC-ScRMNqE45gqQClTnpzQXnTqhyx8iU3ZRJSbF/pub?gid=0&single=true&output=csv";
+    // ========================================================
+
+    let allVideos = [];
+    let currentCategory = 'all';
+    let currentPlayingUrl = '';
+
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    // Parse CSV Line Safely
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    // Load Videos from Google Sheets
+    async function loadSheetVideos() {
+      try {
+        const response = await fetch(SHEET_CSV_URL);
+        const text = await response.text();
+        const rows = text.split(/\r?\n/).filter(r => r.trim() !== '');
+
+        allVideos = [];
+        // Start from index 1 to skip header row
+        for (let i = 1; i < rows.length; i++) {
+          const cols = parseCSVLine(rows[i]);
+          if (cols.length >= 5 && cols[4]) {
+            allVideos.push({
+              title: cols[0] || 'Untitled Video',
+              category: (cols[1] || 'series').toLowerCase(),
+              quality: cols[2] || '720p HD',
+              thumb: cols[3] || 'https://via.placeholder.com/400x230/1a2234/ff6b00?text=XADDAPLAY',
+              embedUrl: cols[4]
+            });
+          }
+        }
+
+        // Show newest added videos first (optional: reverse order)
+        allVideos.reverse();
+
+        if (allVideos.length > 0) {
+          selectVideo(allVideos[0].embedUrl, allVideos[0].title, false);
+        } else {
+          document.getElementById('videoGrid').innerHTML = '<div class="status-msg">কোনো ভিডিও পাওয়া যায়নি।</div>';
+        }
+      } catch (err) {
+        document.getElementById('videoGrid').innerHTML = '<div class="status-msg">ভিডিও লোড করতে সমস্যা হচ্ছে। Google Sheet CSV লিংকটি যাচাই করুন।</div>';
+      }
+    }
+
+    function renderVideos(list) {
+      const grid = document.getElementById('videoGrid');
+      grid.innerHTML = '';
+
+      if (list.length === 0) {
+        grid.innerHTML = '<div class="status-msg">কোনো মিল পাওয়া যায়নি।</div>';
+        return;
+      }
+
+      list.forEach(video => {
+        const isPlaying = video.embedUrl === currentPlayingUrl ? 'playing' : '';
+        const catLabel = video.category === 'short' ? 'SHORT FILM' : 'WEB SERIES';
+
+        const card = document.createElement('div');
+        card.className = `card ${isPlaying}`;
+        card.onclick = () => selectVideo(video.embedUrl, video.title, true);
+
+        card.innerHTML = `
+          <div class="thumb-box">
+            <img src="${video.thumb}" alt="${video.title}" loading="lazy">
+            <span class="tag">${catLabel}</span>
+            <div class="play-overlay"><div class="play-icon">▶</div></div>
+          </div>
+          <div class="card-info">
+            <div class="card-title">${video.title}</div>
+            <div class="card-sub">${video.quality}</div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function selectVideo(url, title, scrollToTop) {
+      currentPlayingUrl = url;
+      document.getElementById('mainPlayer').src = url;
+      document.getElementById('nowPlayingTitle').innerText = title;
+      filterVideos();
+      if (scrollToTop) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function setCategory(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      filterVideos();
+    }
+
+    function filterVideos() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = allVideos.filter(v => {
+        const matchesCat = currentCategory === 'all' || v.category.includes(currentCategory);
+        const matchesSearch = v.title.toLowerCase().includes(query);
+        return matchesCat && matchesSearch;
+      });
+      renderVideos(filtered);
+    }
+
+    // Start Loading
+    loadSheetVideos();
+  </script>
+
+</body>
+</html>
