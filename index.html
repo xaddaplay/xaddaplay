@@ -34,30 +34,6 @@
       border-radius: 20px;
     }
 
-    /* Video Player Section */
-    .player-section { background: #000; position: sticky; top: 49px; z-index: 90; border-bottom: 1px solid #1e2636; }
-    .player-wrapper {
-      position: relative;
-      width: 100%;
-      padding-top: 56.25%;
-      background: #000;
-    }
-    .player-wrapper iframe {
-      position: absolute;
-      top: 0; left: 0; width: 100%; height: 100%;
-      border: none;
-    }
-    .now-playing-bar {
-      background: #121722;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .np-title { font-size: 14px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .np-badge { background: #ff6b00; color: #fff; font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700; flex-shrink: 0; }
-
     /* Main Container */
     .container { padding: 14px; }
 
@@ -120,17 +96,16 @@
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid #1f293b;
-      cursor: pointer;
-      transition: transform 0.15s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
-    .card:active { transform: scale(0.97); }
-    .card.playing { border-color: #ff6b00; box-shadow: 0 0 10px rgba(255, 107, 0, 0.25); }
-    
     .thumb-box {
       position: relative;
       width: 100%;
       padding-top: 58%;
       background: #1e2636;
+      display: block;
     }
     .thumb-box img {
       position: absolute;
@@ -146,8 +121,8 @@
       justify-content: center;
     }
     .play-icon {
-      width: 34px; height: 34px;
-      background: rgba(255, 107, 0, 0.9);
+      width: 36px; height: 36px;
+      background: rgba(255, 107, 0, 0.92);
       border-radius: 50%;
       display: flex;
       align-items: center;
@@ -166,18 +141,27 @@
       padding: 2px 6px;
       border-radius: 4px;
     }
-    .card-info { padding: 9px; }
+    .card-info { padding: 9px; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
     .card-title {
       font-size: 13px;
       font-weight: 600;
       color: #f1f5f9;
       line-height: 1.35;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      margin-bottom: 4px;
     }
-    .card-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+    .card-sub { font-size: 11px; color: #94a3b8; margin-bottom: 8px; }
+    .watch-btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #ff6b00;
+      color: #fff;
+      text-decoration: none;
+      padding: 7px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
     .status-msg { grid-column: 1 / -1; text-align: center; color: #94a3b8; padding: 25px; font-size: 14px; }
   </style>
 </head>
@@ -186,25 +170,14 @@
   <!-- Header -->
   <div class="header">
     <div class="brand">XADDA<span>PLAY</span></div>
-    <a href="https://t.me/YOUR_CHANNEL_USERNAME" class="tg-top-btn">xaddaplay</a>
-  </div>
-
-  <!-- Sticky Video Player -->
-  <div class="player-section">
-    <div class="player-wrapper">
-      <iframe id="mainPlayer" src="" allowfullscreen allow="autoplay; fullscreen"></iframe>
-    </div>
-    <div class="now-playing-bar">
-      <div class="np-title" id="nowPlayingTitle">ভিডিও লোড হচ্ছে...</div>
-      <div class="np-badge">NOW PLAYING</div>
-    </div>
+    <a href="https://t.me/xaddaplay" class="tg-top-btn">Join Channel</a>
   </div>
 
   <!-- Main Content -->
   <div class="container">
     <!-- Audience Notice -->
     <div class="notice-box">
-      <strong>বিশেষ নির্দেশনা:</strong> প্লে বাটনে ক্লিক করলে বিজ্ঞাপন এলে ব্যাক বাটন চেপে ফিরে আসুন। অ্যাড-ফ্রি দেখতে লিংক কপি করে <strong>Brave Browser</strong> ব্যবহার করুন।
+      <strong>বিশেষ নির্দেশনা:</strong> ভিডিও প্লে করার সময় বিজ্ঞাপন এলে ব্যাক বাটন চেপে ফিরে আসুন। সম্পূর্ণ অ্যাড-ফ্রি দেখতে লিংক কপি করে <strong>Brave Browser</strong> ব্যবহার করুন।
     </div>
 
     <!-- Search Input -->
@@ -232,14 +205,12 @@
 
     let allVideos = [];
     let currentCategory = 'all';
-    let currentPlayingUrl = '';
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
     }
 
-    // Parse CSV Line Safely
     function parseCSVLine(line) {
       const result = [];
       let current = '';
@@ -259,7 +230,6 @@
       return result;
     }
 
-    // Load Videos from Google Sheets
     async function loadSheetVideos() {
       try {
         const response = await fetch(SHEET_CSV_URL);
@@ -267,7 +237,6 @@
         const rows = text.split(/\r?\n/).filter(r => r.trim() !== '');
 
         allVideos = [];
-        // Start from index 1 to skip header row
         for (let i = 1; i < rows.length; i++) {
           const cols = parseCSVLine(rows[i]);
           if (cols.length >= 5 && cols[4]) {
@@ -281,14 +250,8 @@
           }
         }
 
-        // Show newest added videos first (optional: reverse order)
         allVideos.reverse();
-
-        if (allVideos.length > 0) {
-          selectVideo(allVideos[0].embedUrl, allVideos[0].title, false);
-        } else {
-          document.getElementById('videoGrid').innerHTML = '<div class="status-msg">কোনো ভিডিও পাওয়া যায়নি।</div>';
-        }
+        renderVideos(allVideos);
       } catch (err) {
         document.getElementById('videoGrid').innerHTML = '<div class="status-msg">ভিডিও লোড করতে সমস্যা হচ্ছে। Google Sheet CSV লিংকটি যাচাই করুন।</div>';
       }
@@ -299,41 +262,32 @@
       grid.innerHTML = '';
 
       if (list.length === 0) {
-        grid.innerHTML = '<div class="status-msg">কোনো মিল পাওয়া যায়নি।</div>';
+        grid.innerHTML = '<div class="status-msg">কোনো ভিডিও পাওয়া যায়নি।</div>';
         return;
       }
 
       list.forEach(video => {
-        const isPlaying = video.embedUrl === currentPlayingUrl ? 'playing' : '';
         const catLabel = video.category === 'short' ? 'SHORT FILM' : 'WEB SERIES';
 
         const card = document.createElement('div');
-        card.className = `card ${isPlaying}`;
-        card.onclick = () => selectVideo(video.embedUrl, video.title, true);
+        card.className = 'card';
 
         card.innerHTML = `
-          <div class="thumb-box">
+          <a href="${video.embedUrl}" class="thumb-box">
             <img src="${video.thumb}" alt="${video.title}" loading="lazy">
             <span class="tag">${catLabel}</span>
             <div class="play-overlay"><div class="play-icon">▶</div></div>
-          </div>
+          </a>
           <div class="card-info">
-            <div class="card-title">${video.title}</div>
-            <div class="card-sub">${video.quality}</div>
+            <div>
+              <div class="card-title">${video.title}</div>
+              <div class="card-sub">${video.quality}</div>
+            </div>
+            <a href="${video.embedUrl}" class="watch-btn">▶ Watch Now</a>
           </div>
         `;
         grid.appendChild(card);
       });
-    }
-
-    function selectVideo(url, title, scrollToTop) {
-      currentPlayingUrl = url;
-      document.getElementById('mainPlayer').src = url;
-      document.getElementById('nowPlayingTitle').innerText = title;
-      filterVideos();
-      if (scrollToTop) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
     }
 
     function setCategory(cat, btn) {
@@ -353,7 +307,6 @@
       renderVideos(filtered);
     }
 
-    // Start Loading
     loadSheetVideos();
   </script>
 
