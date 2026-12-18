@@ -150,6 +150,7 @@
 
   <script>
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQWZsemQxHPHQ_d7A0Ycu8ApHsJ-LMhEGTntmyhbzC-ScRMNqE45gqQClTnpzQXnTqhyx8iU3ZRJSbF/pub?gid=0&single=true&output=csv";
+    const VIEW_COUNTER_API = "https://script.google.com/macros/s/AKfycbxL3_cpBvcaW3q3_-1Lh70MXkDci4BZQxdOqyKfLA_YHk0uia-bzU-Go-8bh1oRKAbV/exec";
 
     // Initialize Telegram WebApp if opened inside Telegram
     if (window.Telegram && window.Telegram.WebApp) {
@@ -160,6 +161,130 @@
     let allVideos = [];
     let currentFilter = 'all';
 
-    function openVideo(url) {
-      if (!url) return;
-      const cleanUrl = url.replace(/^\
+    function formatViews(val) {
+      if (!val) return '0';
+      const str = val.toString().trim();
+      if (/[kKmM]/.test(str)) return str;
+      const num = parseInt(str.replace(/,/g, ''), 10);
+      if (isNaN(num)) return str;
+      if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+      return num.toString();
+    }
+
+    function openVideo(videoObj, viewSpanId) {
+      if (!videoObj || !videoObj.videoLink) return;
+      const cleanUrl = videoObj.videoLink.replace(/^\(|\)$/g, '').trim();
+
+      // Increment view count in UI immediately
+      const currentNum = parseInt((videoObj.rawViews || '0').toString().replace(/[^0-9]/g, ''), 10);
+      if (!isNaN(currentNum) && !/[kKmM]/.test(videoObj.rawViews.toString())) {
+        videoObj.rawViews = (currentNum + 1).toString();
+        const spanEl = document.getElementById(viewSpanId);
+        if (spanEl) spanEl.innerText = `👁️ ${formatViews(videoObj.rawViews)} views`;
+      }
+
+      // Send background request to Google Apps Script to update Sheet
+      if (VIEW_COUNTER_API) {
+        fetch(`${VIEW_COUNTER_API}?title=${encodeURIComponent(videoObj.title)}`, { mode: 'no-cors' }).catch(() => {});
+      }
+
+      // Open external browser (works in both Telegram Mini App and Web Browser)
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) {
+        window.Telegram.WebApp.openLink(cleanUrl);
+      } else {
+        window.open(cleanUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/);
+      const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+      return lines.slice(1).map((line, idx) => {
+        const values = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(v => v.replace(/^"|"$/g, '').trim());
+        const obj = { id: idx };
+        headers.forEach((h, i) => {
+          if (!obj[h]) obj[h] = values[i] || '';
+        });
+        obj.videoLink = obj.embed || obj.url || '';
+        obj.cleanThumb = (obj.thumb || '').replace(/^\(|\)$/g, '').trim();
+        obj.ottName = obj.ott || obj.category || 'Series';
+        obj.vidDuration = obj.duration ? obj.duration.replace(/:00$/, '') : 'Full';
+        obj.rawViews = obj.views || '0';
+        return obj;
+      });
+    }
+
+    async function loadVideos() {
+      try {
+        const res = await fetch(SHEET_CSV_URL + '&t=' + Date.now());
+        const csv = await res.text();
+        allVideos = parseCSV(csv).filter(v => v.title && v.videoLink);
+        renderVideos(allVideos);
+      } catch (e) {
+        document.getElementById('statusMsg').innerText = "ভিডিও লোড করতে সমস্যা হয়েছে।";
+      }
+    }
+
+    function renderVideos(list) {
+      const grid = document.getElementById('videoGrid');
+      const status = document.getElementById('statusMsg');
+      const countEl = document.getElementById('totalCount');
+      grid.innerHTML = '';
+      countEl.innerText = list.length ? `${list.length} Videos` : '';
+
+      if (!list.length) {
+        status.style.display = 'block';
+        status.innerText = "এই ক্যাটাগরিতে কোনো ভিডিও পাওয়া যায়নি।";
+        return;
+      }
+      status.style.display = 'none';
+
+      list.forEach(v => {
+        const viewSpanId = `views-${v.id}`;
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.onclick = () => openVideo(v, viewSpanId);
+        card.innerHTML = `
+          <div class="thumb-wrap">
+            <span class="ott-badge">${v.ottName}</span>
+            <span class="quality-badge">${v.quality ? v.quality.split('•')[0].trim() : 'HD'}</span>
+            <img src="${v.cleanThumb}" alt="${v.title}" onerror="this.src='https://placehold.co/640x360/131a29/f97316?text=XADDAPLAY'" />
+            <span class="duration-badge">${v.vidDuration}</span>
+          </div>
+          <div class="card-body">
+            <div class="title">${v.title}</div>
+            <div class="meta-row">
+              <span class="views" id="${viewSpanId}">👁️ ${formatViews(v.rawViews)} views</span>
+              <span class="watch-tag">▶ Play</span>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function setFilter(filterVal, btn) {
+      currentFilter = filterVal;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      filterVideos();
+    }
+
+    function filterVideos() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = allVideos.filter(v => {
+        const matchTab = currentFilter === 'all' ||
+          (v.ottName && v.ottName.toLowerCase().includes(currentFilter)) ||
+          (v.category && v.category.toLowerCase().includes(currentFilter));
+        const matchSearch = v.title.toLowerCase().includes(q) ||
+          (v.ottName && v.ottName.toLowerCase().includes(q));
+        return matchTab && matchSearch;
+      });
+      renderVideos(filtered);
+    }
+
+    loadVideos();
+  </script>
+</body>
+</html>
